@@ -1,0 +1,248 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Quản lý sách - Admin</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+    <link rel="stylesheet" href="style.css">
+    <style>
+        body { background-color: #fdfaf5; font-family: 'Quicksand', sans-serif; }
+        .navbar-admin { background-color: #8b5e3c !important; }
+        .btn-chill { background-color: #8b5e3c; color: white; }
+        .btn-edit { background-color: #f39c12; color: white; }
+    </style>
+</head>
+<body>
+
+<nav class="navbar navbar-expand-lg navbar-dark navbar-admin shadow-sm">
+  <div class="container">
+    <a class="navbar-brand fw-bold" href="index.html">Tiệm Sách Admin</a>
+    <div class="ms-auto text-white">
+      <span id="admin-email" class="me-3 small"></span>
+      <button class="btn btn-sm btn-outline-light" id="logout-btn">Đăng xuất</button>
+    </div>
+  </div>
+</nav>
+
+<div class="container mt-5">
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <h2 class="fw-bold italic">Bảng điều khiển quản lý sách</h2>
+        <button class="btn btn-chill shadow-sm" data-bs-toggle="modal" data-bs-target="#bookModal" onclick="prepareAdd()">
+            <i class="fas fa-plus me-2"></i>Thêm sách mới
+        </button>
+    </div>
+
+    <div class="card border-0 shadow-sm rounded-4">
+        <div class="card-body p-0">
+            <table class="table table-hover mb-0">
+                <thead class="table-light">
+                    <tr>
+                        <th class="ps-4">Ảnh</th>
+                        <th>Tên sách</th>
+                        <th>Thể loại</th>
+                        <th>Giá</th>
+                        <th>Kho</th>
+                        <th class="text-center">Hành động</th>
+                    </tr>
+                </thead>
+                <tbody id="book-list"></tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+<div class="modal fade" id="bookModal" tabindex="-1" aria-hidden="true">
+  <div class="modal-dialog">
+    <div class="modal-content rounded-4 border-0">
+      <form id="bookForm">
+        <div class="modal-header border-0">
+          <h5 class="modal-title fw-bold" id="modalTitle">Thêm sách</h5>
+          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+        </div>
+        <div class="modal-body">
+            <input type="hidden" id="bookId">
+            <div class="mb-3">
+                <label class="form-label">Tên sách</label>
+                <input type="text" id="bookName" class="form-control" required>
+            </div>
+            <div class="mb-3">
+                <label class="form-label">Thể loại</label>
+                <input type="text" id="bookCategory" class="form-control" required>
+            </div>
+            <div class="row">
+                <div class="col-md-6 mb-3">
+                    <label class="form-label">Giá (VNĐ)</label>
+                    <input type="number" id="bookPrice" class="form-control" required>
+                </div>
+                <div class="col-md-6 mb-3">
+                    <label class="form-label">Số lượng kho</label>
+                    <input type="number" id="bookStock" class="form-control" required>
+                </div>
+            </div>
+            <div class="mb-3">
+                <label class="form-label">Hình ảnh sách</label>
+                <input type="file" id="bookImgFile" class="form-control" accept="image/*">
+                <input type="hidden" id="bookImgUrl">
+                <div id="uploadStatus" class="small text-muted mt-1"></div>
+            </div>
+            <div class="mb-3">
+                <label class="form-label">Mô tả</label>
+                <textarea id="bookDescription" class="form-control" rows="3"></textarea>
+            </div>
+        </div>
+        <div class="modal-footer border-0">
+          <button type="button" class="btn btn-light" data-bs-dismiss="modal">Hủy</button>
+          <button type="submit" class="btn btn-chill px-4" id="btnSave">Lưu thay đổi</button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+<script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/10.8.1/firebase-app.js";
+    import { getFirestore, collection, addDoc, onSnapshot, doc, updateDoc, deleteDoc, getDoc } from "https://www.gstatic.com/firebasejs/10.8.1/firebase-firestore.js";
+    import { getAuth, onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/10.8.1/firebase-auth.js";
+    import firebaseConfig from "./firebase_config.js";
+
+    const app = initializeApp(firebaseConfig);
+    const db = getFirestore(app);
+    const auth = getAuth(app);
+
+    const bookList = document.getElementById('book-list');
+    const bookForm = document.getElementById('bookForm');
+    const bookModal = new bootstrap.Modal(document.getElementById('bookModal'));
+    const CLOUD_NAME = "dewg35fdq"; 
+    const UPLOAD_PRESET = "ml_default"; 
+
+    onAuthStateChanged(auth, (user) => {
+        if (!user) {
+            location.href = "login.html";
+        } else {
+            document.getElementById('admin-email').innerText = user.email;
+        }
+    });
+
+ async function uploadImage(file) {
+    const formData = new FormData();
+    formData.append('file', file);
+    formData.append('upload_preset', "ml_default"); 
+
+    const response = await fetch(`https://api.cloudinary.com/v1_1/${"dewg35fdq"}/image/upload`, {
+        method: 'POST',
+        body: formData
+    });
+
+    if (!response.ok) {
+        const errorData = await response.json();
+        console.error("Lỗi từ Cloudinary:", errorData);
+        throw new Error("Không thể tải ảnh lên Cloudinary. Kiểm tra console.");
+    }
+    
+    const data = await response.json();
+    return data.secure_url; // Đây là link ảnh để lưu vào Firebase
+}
+
+    onSnapshot(collection(db, "books"), (snapshot) => {
+        bookList.innerHTML = "";
+        snapshot.forEach(docSnap => {
+            const book = docSnap.data();
+            bookList.innerHTML += `
+                <tr class="align-middle">
+                    <td class="ps-4"><img src="${book.image}" width="50" class="rounded shadow-sm"></td>
+                    <td class="fw-bold">${book.name}</td>
+                    <td><span class="badge bg-light text-dark border">${book.category}</span></td>
+                    <td class="text-danger fw-bold">${book.price.toLocaleString()}đ</td>
+                    <td>${book.stock}</td>
+                    <td class="text-center">
+                        <button class="btn btn-sm btn-edit me-1" onclick="prepareEdit('${docSnap.id}')"><i class="fas fa-edit"></i></button>
+                        <button class="btn btn-sm btn-danger" onclick="deleteBookConfirm('${docSnap.id}')"><i class="fas fa-trash"></i></button>
+                    </td>
+                </tr>`;
+        });
+    });
+
+    window.prepareAdd = () => {
+        document.getElementById('modalTitle').innerText = "Thêm sách mới";
+        bookForm.reset();
+        document.getElementById('bookId').value = "";
+        document.getElementById('bookImgUrl').value = "";
+        document.getElementById('uploadStatus').innerText = "";
+    };
+
+    window.prepareEdit = async (id) => {
+        const docSnap = await getDoc(doc(db, "books", id));
+        if (docSnap.exists()) {
+            const data = docSnap.data();
+            document.getElementById('modalTitle').innerText = "Chỉnh sửa sách";
+            document.getElementById('bookId').value = id;
+            document.getElementById('bookName').value = data.name;
+            document.getElementById('bookCategory').value = data.category;
+            document.getElementById('bookPrice').value = data.price;
+            document.getElementById('bookStock').value = data.stock;
+            document.getElementById('bookImgUrl').value = data.image;
+            document.getElementById('bookDescription').value = data.description || "";
+            document.getElementById('uploadStatus').innerText = "Đã có ảnh. Tải file mới để thay thế.";
+            bookModal.show();
+        }
+    };
+
+    bookForm.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const btn = document.getElementById('btnSave');
+        const status = document.getElementById('uploadStatus');
+        
+        btn.disabled = true;
+        btn.innerText = "Đang xử lý...";
+
+        try {
+            const fileInput = document.getElementById('bookImgFile');
+            let imageUrl = document.getElementById('bookImgUrl').value;
+
+            if (fileInput.files.length > 0) {
+                status.innerText = "Đang tải ảnh lên Cloudinary...";
+                imageUrl = await uploadImage(fileInput.files[0]);
+            }
+
+            if (!imageUrl) throw new Error("Vui lòng chọn ảnh!");
+
+            const bookData = {
+                name: document.getElementById('bookName').value,
+                category: document.getElementById('bookCategory').value,
+                price: parseFloat(document.getElementById('bookPrice').value),
+                stock: parseInt(document.getElementById('bookStock').value),
+                image: imageUrl,
+                description: document.getElementById('bookDescription').value
+            };
+
+            const id = document.getElementById('bookId').value;
+            if (id === "") {
+                bookData.createdAt = new Date();
+                await addDoc(collection(db, "books"), bookData);
+            } else {
+                await updateDoc(doc(db, "books", id), bookData);
+            }
+
+            bookModal.hide();
+            bookForm.reset();
+            alert("Thành công!");
+        } catch (error) {
+            alert("Lỗi: " + error.message);
+        } finally {
+            btn.disabled = false;
+            btn.innerText = "Lưu thay đổi";
+            status.innerText = "";
+        }
+    });
+
+    window.deleteBookConfirm = async (id) => {
+        if (confirm("Xóa cuốn sách này?")) await deleteDoc(doc(db, "books", id));
+    };
+
+    document.getElementById('logout-btn').onclick = () => signOut(auth).then(() => location.href = "login.html");
+</script>
+</body>
+</html>

@@ -1,0 +1,125 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <title>Thanh toán - Trạm Thư Giãn</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Quicksand:wght@400;600;700&display=swap" rel="stylesheet">
+    <style>body { font-family: 'Quicksand', sans-serif; background-color: #fdfaf5; }</style>
+</head>
+<body class="p-4 md:p-10">
+    <div class="max-w-5xl mx-auto">
+        <a href="index.html" class="text-amber-800 font-bold mb-6 inline-block">← Quay lại cửa hàng</a>
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-10">
+            <div class="bg-white p-8 rounded-2xl shadow-sm">
+                <h2 class="text-2xl font-bold mb-6">Thông tin giao hàng</h2>
+                <form id="checkout-form" class="space-y-4">
+                    <input type="text" id="name" placeholder="Họ và tên" class="w-full border p-3 rounded-xl outline-none focus:border-amber-800" required>
+                    <input type="tel" id="phone" placeholder="Số điện thoại" class="w-full border p-3 rounded-xl outline-none focus:border-amber-800" required>
+                    <textarea id="address" placeholder="Địa chỉ giao hàng đầy đủ" class="w-full border p-3 rounded-xl outline-none focus:border-amber-800 h-32" required></textarea>
+                    
+                    <div class="pt-4">
+                        <h3 class="font-bold mb-3">Phương thức thanh toán</h3>
+                        <div class="space-y-2">
+                            <label class="flex items-center gap-3 p-3 border rounded-xl cursor-pointer hover:bg-stone-50">
+                                <input type="radio" name="payment" value="cod" checked>
+                                <span>Thanh toán khi nhận hàng (COD)</span>
+                            </label>
+                            <label class="flex items-center gap-3 p-3 border rounded-xl cursor-pointer hover:bg-stone-50">
+                                <input type="radio" name="payment" value="bank">
+                                <span>Chuyển khoản ngân hàng</span>
+                            </label>
+                        </div>
+                    </div>
+
+                    <button type="submit" class="w-full py-4 bg-amber-800 text-white rounded-xl font-bold hover:bg-amber-900 transition mt-6">
+                        XÁC NHẬN THANH TOÁN
+                    </button>
+                </form>
+            </div>
+
+            <div class="bg-stone-100 p-8 rounded-2xl h-fit">
+                <h2 class="text-2xl font-bold mb-6">Đơn hàng của bạn</h2>
+                <div id="checkout-list" class="space-y-4 mb-6">
+                    </div>
+                <div class="border-t pt-4 flex justify-between items-center font-bold text-xl">
+                    <span>Tổng cộng:</span>
+                    <span id="final-total" class="text-amber-800">0đ</span>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-app.js";
+        import { getFirestore, doc, updateDoc, arrayUnion, increment } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore.js";
+        import { getAuth, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-auth.js";
+        import firebaseConfig from "./firebase_config.js";
+
+        const app = initializeApp(firebaseConfig);
+        const db = getFirestore(app);
+        const auth = getAuth(app);
+
+        const cart = JSON.parse(localStorage.getItem('cart')) || [];
+        const listCont = document.getElementById('checkout-list');
+        let total = 0;
+
+        if (cart.length === 0) {
+            alert("Giỏ hàng của bạn đang trống!");
+            window.location.href = "index.html";
+        }
+
+        // Hiển thị tóm tắt đơn hàng
+        cart.forEach(item => {
+            total += item.price * item.quantity;
+            listCont.innerHTML += `
+                <div class="flex justify-between items-center">
+                    <div class="flex items-center gap-3">
+                        <img src="${item.image}" class="w-10 h-14 object-cover rounded">
+                        <span>${item.name} <b class="text-gray-400">x${item.quantity}</b></span>
+                    </div>
+                    <span>${(item.price * item.quantity).toLocaleString()}đ</span>
+                </div>`;
+        });
+        document.getElementById('final-total').innerText = total.toLocaleString() + 'đ';
+
+        // Xử lý thanh toán
+        document.getElementById('checkout-form').onsubmit = async (e) => {
+            e.preventDefault();
+            const user = auth.currentUser;
+            if (!user) { 
+                alert("Vui lòng đăng nhập để hoàn tất thanh toán!"); 
+                return; 
+            }
+
+            const btnSubmit = e.target.querySelector('button[type="submit"]');
+            btnSubmit.disabled = true;
+            btnSubmit.innerText = "ĐANG XỬ LÝ...";
+
+            try {
+                for (const item of cart) {
+                    // 1. Trừ số lượng trong kho
+                    const bookRef = doc(db, "books", item.id);
+                    await updateDoc(bookRef, { stock: increment(-item.quantity) });
+
+                    // 2. Cấp quyền bình luận cho user
+                    const userRef = doc(db, "users", user.uid);
+                    await updateDoc(userRef, { purchasedBooks: arrayUnion(item.id) });
+                }
+
+                alert("Thanh toán thành công! Đơn hàng của bạn đang được chuẩn bị.");
+                localStorage.removeItem('cart');
+                
+                // Chuyển hướng đến trang tiến trình giao hàng
+                window.location.href = "tracking.html";
+                
+            } catch (error) {
+                console.error(error);
+                alert("Lỗi khi xử lý thanh toán. Vui lòng thử lại!");
+                btnSubmit.disabled = false;
+                btnSubmit.innerText = "XÁC NHẬN THANH TOÁN";
+            }
+        };
+    </script>
+</body>
+</html>

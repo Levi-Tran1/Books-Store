@@ -1,0 +1,436 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Tiệm Sách Chill - Trạm Thư Giãn</title>
+    <link rel="stylesheet" href="style.css">
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Quicksand:wght@400;500;600;700&family=Playfair+Display:ital,wght@0,700;1,700&display=swap" rel="stylesheet">
+    
+    <style>
+        :root {
+            --bg-chill: #fdfaf5;
+            --text-main: #1f2937;
+            --card-bg: #ffffff;
+            --nav-bg: #ffffff;
+        }
+
+        /* Định nghĩa màu sắc cho Dark Mode */
+        .dark-mode {
+            --bg-chill: #1a1c1e; /* Màu xanh đen than */
+            --text-main: #e2e8f0;
+            --card-bg: #2d2f31;
+            --nav-bg: #242628;
+        }
+
+        body { 
+            font-family: 'Quicksand', sans-serif; 
+            background-color: var(--bg-chill);
+            color: var(--text-main);
+            transition: background-color 0.5s ease, color 0.5s ease;
+        }
+
+        h1, h2, .font-serif-title { 
+            font-family: 'Playfair Display', serif; 
+        }
+
+        .bg-chill { background-color: var(--bg-chill); }
+        .accent-color { color: #8b5e3c; }
+        .btn-primary { background-color: #8b5e3c; }
+        
+        /* Hiệu ứng xuất hiện mượt mà cho các phần tử */
+        .fade-in-up {
+            animation: fadeInUp 0.8s ease-out forwards;
+            opacity: 0;
+        }
+
+        @keyframes fadeInUp {
+            from { opacity: 0; transform: translateY(20px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        @keyframes slideIn { from { transform: translateX(100%); } to { transform: translateX(0); } }
+        .animate-slide-left { animation: slideIn 0.3s ease-out; }
+
+        /* Tinh chỉnh màu thẻ khi ở chế độ Dark Mode */
+        .dark-mode .bg-white { background-color: var(--nav-bg) !important; }
+        .dark-mode .text-gray-800, .dark-mode .text-gray-700, .dark-mode .text-gray-600 { color: var(--text-main) !important; }
+        .dark-mode #book-display > div { background-color: var(--card-bg); border: 1px solid #3f3f3f; }
+        .dark-mode #pass-display > div { background-color: var(--card-bg); border: 1px dashed #555; }
+
+        /* --- CSS CHO THANH TÌM KIẾM CỐ ĐỊNH VÀ TỰ THU GỌN --- */
+        .sticky-search-bar {
+            position: sticky;
+            top: 80px; /* Khớp với chiều cao h-[80px] của nav chính */
+            z-index: 40;
+            transition: transform 0.5s cubic-bezier(0.4, 0, 0.2, 1), opacity 0.5s ease;
+            transform-origin: top;
+        }
+
+        /* Khi ẩn: Thu nhỏ và đẩy lên trên */
+        .search-hidden {
+            transform: translateY(-100%);
+            opacity: 0;
+            pointer-events: none;
+        }
+
+        #search-results-list::-webkit-scrollbar { width: 4px; }
+        #search-results-list::-webkit-scrollbar-thumb { background: #8b5e3c; border-radius: 10px; }
+    </style>
+</head>
+
+<body class="bg-chill">
+    <nav class="flex items-center justify-between px-8 py-6 bg-white shadow-sm sticky top-0 z-50 h-[80px]">
+        <div class="text-2xl font-bold accent-color font-serif-title">Trạm Thư Giãn</div>
+        <ul class="hidden md:flex space-x-8 font-medium">
+            <li><a href="index.html" class="hover:text-amber-700 transition">Trang chủ</a></li>
+            <li><a href="shop.html" class="hover:text-amber-700 transition">Cửa hàng sách</a></li>
+            <li><button id="open-cart-btn" class="hover:text-amber-700 transition relative">
+                Giỏ hàng <span id="cart-count" class="absolute -top-2 -right-4 bg-red-500 text-white text-[10px] px-1.5 rounded-full">0</span>
+            </button></li>
+            <li>
+                <a href="wishlist.html" id="wishlist-btn" class="relative group p-2 hover:bg-stone-100 rounded-full transition hidden">
+                    <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6 text-stone-700 group-hover:text-red-500 transition-colors" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4.318 6.318a4.5 4.5 0 000 6.364L12 20.364l7.682-7.682a4.5 4.5 0 00-6.364-6.364L12 7.636l-1.318-1.318a4.5 4.5 0 00-6.364 0z" />
+                    </svg>
+                </a>
+            </li>
+        </ul>
+
+        <div class="flex items-center space-x-6">
+            <button id="dark-mode-toggle" class="p-2 rounded-full hover:bg-gray-100 transition dark:hover:bg-gray-700" title="Chế độ ban đêm">
+                <svg id="moon-icon" xmlns="http://www.w3.org/2000/svg" class="h-6 w-6 text-gray-600" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M20.354 15.354A9 9 0 018.646 3.646 9.003 9.003 0 0012 21a9.003 9.003 0 008.354-5.646z" />
+                </svg>
+            </button>
+
+            <div id="auth-buttons" class="space-x-4">
+                <a href="login.html" class="px-4 py-2 text-amber-800 font-semibold hover:underline">Đăng nhập</a>
+                <a href="register.html" class="px-6 py-2 btn-primary rounded-full hover:bg-opacity-90 transition inline-block text-white">Đăng ký</a>
+            </div>
+           <div id="user-info" class="hidden flex items-center space-x-4">
+                <div id="admin-area"></div> 
+                <a href="history.html" class="text-gray-600 hover:text-amber-800 transition flex items-center gap-1">
+                    <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
+                    </svg>
+                    Lịch sử
+                </a>
+                <span class="text-gray-700 font-medium italic">Chào, <span id="user-email-display" class="accent-color font-bold"></span>!</span>
+                <button id="logout-btn" class="px-4 py-2 border border-red-400 text-red-500 rounded-lg hover:bg-red-50 transition text-sm">Đăng xuất</button>
+            </div>
+        </div>
+    </nav>
+
+    <div id="sticky-search-container" class="bg-[#8b5e3c] py-3 shadow-md sticky-search-bar">
+        <div class="max-w-7xl mx-auto px-8 relative">
+            <div class="flex items-center bg-white rounded-full px-4 py-2 max-w-lg mx-auto shadow-inner border border-amber-900/10">
+                <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5 text-stone-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
+                </svg>
+                <input type="text" id="search-input" placeholder="Tìm tên sách bạn muốn..." 
+                    class="w-full bg-transparent border-none focus:ring-0 px-3 py-1 text-sm text-gray-700 outline-none" autocomplete="off">
+            </div>
+
+            <div id="search-dropdown" class="hidden absolute left-1/2 -translate-x-1/2 top-full mt-2 w-full max-w-lg bg-white rounded-xl shadow-2xl z-[60] border border-gray-100 overflow-hidden">
+                <div id="search-history-section" class="p-2 border-b bg-stone-50">
+                    <div class="flex justify-between items-center px-3 py-1">
+                        <span class="text-[10px] font-bold text-gray-400 uppercase tracking-widest">Tìm kiếm gần đây</span>
+                        <button id="clear-history" class="text-[10px] text-blue-500 hover:underline">Xóa tất cả</button>
+                    </div>
+                    <div id="history-list" class="flex flex-wrap gap-2 p-2"></div>
+                </div>
+                <div id="search-results-list" class="max-h-80 overflow-y-auto"></div>
+            </div>
+        </div>
+    </div>
+
+    <div id="cart-popup" class="hidden fixed inset-0 z-[100]">
+        <div class="absolute inset-0 bg-black/50" id="cart-overlay"></div>
+        <div class="absolute right-0 top-0 w-full max-w-md h-full bg-white shadow-xl flex flex-col p-6 animate-slide-left">
+            <div class="flex justify-between items-center border-b pb-4">
+                <h2 class="text-xl font-bold text-gray-800">Giỏ hàng của bạn</h2>
+                <button id="close-cart" class="text-3xl text-gray-400 hover:text-black">&times;</button>
+            </div>
+            <div id="cart-items" class="flex-grow overflow-y-auto py-4 space-y-4"></div>
+            <div class="border-t pt-4">
+                <div class="flex justify-between font-bold text-lg mb-4">
+                    <span>Tổng tiền:</span>
+                    <span id="cart-total" class="accent-color">0đ</span>
+                </div>
+                <a href="checkout.html" class="block w-full text-center py-3 btn-primary text-white rounded-xl font-bold hover:bg-opacity-90">Thanh toán ngay</a>
+            </div>
+        </div>
+    </div>
+
+    <header class="flex flex-col md:flex-row items-center justify-between px-8 py-16 max-w-7xl mx-auto fade-in-up">
+        <div class="md:w-1/2 space-y-6">
+            <h1 class="text-5xl md:text-7xl font-bold leading-tight text-gray-800"> Tìm thấy sự <span class="accent-color italic">bình yên</span> qua từng trang sách </h1>
+            <p class="text-lg text-gray-600 leading-relaxed"> Chúng mình mang đến những cuốn sách giúp bạn chữa lành tâm hồn. </p>
+            <div class="flex space-x-4">
+                <a href="#books" class="px-8 py-3 btn-primary rounded-full font-bold shadow-lg hover:shadow-xl transition text-white">Khám phá ngay</a>
+            </div>
+        </div>
+        <div class="md:w-1/2 mt-12 md:mt-0 flex justify-center">
+            <img src="https://images.unsplash.com/photo-1512820790803-83ca734da794?q=80&w=1000" class="rounded-2xl shadow-2xl max-w-sm rotate-3 transition-transform hover:rotate-0 duration-500">
+        </div>
+    </header>
+
+    <section id="books" class="px-8 py-16 max-w-7xl mx-auto fade-in-up" style="animation-delay: 0.3s;">
+        <h2 class="text-4xl font-bold text-gray-800 mb-8 border-l-4 border-amber-600 pl-4">Sách Mới Cập Nhật</h2>
+        <div id="book-display" class="grid grid-cols-1 md:grid-cols-4 gap-8">
+            <p class="text-gray-500 italic">Đang tải danh sách sách...</p>
+        </div>
+    </section>
+
+    <section id="pass-books" class="px-8 py-16 bg-stone-100 dark:bg-zinc-900 transition-colors">
+        <div class="max-w-7xl mx-auto">
+            <div class="flex flex-col md:flex-row justify-between items-end mb-10 gap-4">
+                <div>
+                    <h2 class="text-4xl font-bold text-gray-800 mb-2 border-l-4 border-amber-600 pl-4">Góc Pass Sách Cũ</h2>
+                    <p class="text-gray-600">Thể lệ: Sách pass đồng giá <b>dưới 199k</b> cho mọi người.</p>
+                </div>
+                <a href="pass-sach.html" class="px-6 py-3 bg-white dark:bg-zinc-800 border-2 border-amber-800 text-amber-800 rounded-full font-bold hover:bg-amber-800 hover:text-white transition shadow-md">
+                    Tôi muốn pass sách cũ +
+                </a>
+            </div>
+            <div id="pass-display" class="grid grid-cols-1 md:grid-cols-4 gap-8">
+                <p class="text-gray-400 italic">Đang kiểm tra kho sách pass...</p>
+            </div>
+        </div>
+    </section>
+
+    <footer class="bg-stone-800 text-stone-300 py-16 px-8 mt-20">
+        <div class="max-w-7xl mx-auto grid grid-cols-1 md:grid-cols-4 gap-12">
+            <div class="col-span-1 md:col-span-2">
+                <h3 class="text-3xl font-bold text-white mb-4 font-serif-title">Trạm Thư Giãn</h3>
+                <p class="text-stone-400 leading-relaxed max-w-md">Tiệm sách nhỏ nơi bạn tìm thấy sự bình yên qua từng trang giấy.</p>
+            </div>
+            <div>
+                <h4 class="font-bold text-white mb-6 uppercase tracking-widest text-sm">Khám phá</h4>
+                <ul class="space-y-3 text-sm">
+                    <li><a href="shop.html" class="hover:text-amber-400 transition">Cửa hàng sách</a></li>
+                    <li><a href="pass-sach.html" class="hover:text-amber-400 transition">Đăng pass sách</a></li>
+                </ul>
+            </div>
+        </div>
+        <div class="max-w-7xl mx-auto border-t border-stone-700 mt-12 pt-8 text-center text-xs text-stone-500">
+            © 2026 Trạm Thư Giãn. Toàn bộ bản quyền thuộc về sự yên bình của bạn.
+        </div>
+    </footer>
+
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-app.js";
+        import { getAuth, onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-auth.js";
+        import { getFirestore, doc, getDoc, collection, query, orderBy, onSnapshot } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore.js";
+        import firebaseConfig from "./firebase_config.js";
+
+        const app = initializeApp(firebaseConfig);
+        const auth = getAuth(app);
+        const db = getFirestore(app);
+
+        let currentUser = null;
+        let allBooks = [];
+
+        // --- LOGIC TÌM KIẾM, LỊCH SỬ VÀ TỰ ĐỘNG THU GỌN ---
+        const searchContainer = document.getElementById('sticky-search-container');
+        const searchInput = document.getElementById('search-input');
+        const searchDropdown = document.getElementById('search-dropdown');
+        const historyList = document.getElementById('history-list');
+        const resultsList = document.getElementById('search-results-list');
+        const clearHistoryBtn = document.getElementById('clear-history');
+        let scrollTimeout;
+
+        // Tự động thu gọn sau 3s ngừng cuộn
+        window.addEventListener('scroll', () => {
+            searchContainer.classList.remove('search-hidden');
+            window.clearTimeout(scrollTimeout);
+            
+            scrollTimeout = setTimeout(() => {
+                // Không ẩn nếu đang focus input hoặc di chuột vào thanh tìm kiếm hoặc ở đầu trang
+                const isHover = searchContainer.matches(':hover');
+                const isFocus = document.activeElement === searchInput;
+                if (window.scrollY > 100 && !isHover && !isFocus) {
+                    searchContainer.classList.add('search-hidden');
+                }
+            }, 3000);
+        });
+
+        const getHistory = () => JSON.parse(localStorage.getItem('searchHistory')) || [];
+        const saveToHistory = (keyword) => {
+            if (!keyword.trim()) return;
+            let history = getHistory();
+            history = [keyword, ...history.filter(item => item !== keyword)].slice(0, 5);
+            localStorage.setItem('searchHistory', JSON.stringify(history));
+            renderHistory();
+        };
+
+        const renderHistory = () => {
+            const history = getHistory();
+            historyList.innerHTML = history.length ? "" : "<p class='text-[10px] text-gray-400'>Chưa có tìm kiếm gần đây</p>";
+            history.forEach(item => {
+                const btn = document.createElement('button');
+                btn.className = "px-3 py-1 bg-white border border-stone-200 rounded-full text-xs text-gray-600 hover:bg-amber-50 transition";
+                btn.innerText = item;
+                btn.onclick = () => { searchInput.value = item; handleSearch(item); };
+                historyList.appendChild(btn);
+            });
+        };
+
+        const handleSearch = (val) => {
+            if (!val.trim()) { resultsList.innerHTML = ""; return; }
+            const filtered = allBooks.filter(b => b.name.toLowerCase().includes(val.toLowerCase())).slice(0, 5);
+            if (filtered.length > 0) {
+                resultsList.innerHTML = `<div class="p-2 bg-stone-100 text-[10px] font-bold text-gray-400 uppercase px-3">Gợi ý sản phẩm</div>`;
+                filtered.forEach(book => {
+                    resultsList.innerHTML += `
+                        <a href="product-detail.html?id=${book.id}" onclick="saveToHistory('${book.name}')" class="flex items-center gap-4 p-3 hover:bg-amber-50 transition border-b border-gray-50">
+                            <img src="${book.image}" class="w-10 h-14 object-cover rounded shadow-sm">
+                            <div>
+                                <h4 class="text-sm font-bold text-gray-800">${book.name}</h4>
+                                <p class="text-xs text-amber-700 font-bold">${Number(book.price).toLocaleString()}đ</p>
+                            </div>
+                        </a>`;
+                });
+            } else {
+                resultsList.innerHTML = `<p class="p-6 text-sm text-gray-400 text-center italic">Không thấy sách phù hợp...</p>`;
+            }
+        };
+
+        searchInput.onfocus = () => { searchDropdown.classList.remove('hidden'); renderHistory(); };
+        searchInput.oninput = (e) => handleSearch(e.target.value);
+        searchInput.onkeypress = (e) => { if (e.key === 'Enter') saveToHistory(searchInput.value); };
+        document.addEventListener('click', (e) => { if (!e.target.closest('#search-input') && !e.target.closest('#search-dropdown')) searchDropdown.classList.add('hidden'); });
+        clearHistoryBtn.onclick = () => { localStorage.removeItem('searchHistory'); renderHistory(); };
+
+        // --- CÁC LOGIC CŨ GIỮ NGUYÊN ---
+        const toggleBtn = document.getElementById('dark-mode-toggle');
+        if (localStorage.getItem('theme') === 'dark') document.body.classList.add('dark-mode');
+        toggleBtn.onclick = () => {
+            document.body.classList.toggle('dark-mode');
+            localStorage.setItem('theme', document.body.classList.contains('dark-mode') ? 'dark' : 'light');
+        };
+
+        onAuthStateChanged(auth, async (user) => {
+            currentUser = user;
+            const adminArea = document.getElementById('admin-area');
+            const authButtons = document.getElementById('auth-buttons');
+            const userInfo = document.getElementById('user-info');
+            if (user) {
+                authButtons.classList.add('hidden');
+                userInfo.classList.remove('hidden');
+                document.getElementById('user-email-display').textContent = user.email;
+                document.getElementById('wishlist-btn')?.classList.remove('hidden');
+                const userDoc = await getDoc(doc(db, "users", user.uid));
+                if (userDoc.exists() && userDoc.data().role === "admin") {
+                    adminArea.innerHTML = `<a href="admin.html" class="px-4 py-2 bg-amber-800 text-white rounded-lg text-sm font-bold">Quản lý</a>`;
+                }
+            } else {
+                authButtons.classList.remove('hidden');
+                userInfo.classList.add('hidden');
+            }
+        });
+
+        // Giỏ hàng logic
+        window.updateCartUI = () => {
+            const cart = JSON.parse(localStorage.getItem('cart')) || [];
+            document.getElementById('cart-count').innerText = cart.length;
+            const container = document.getElementById('cart-items');
+            container.innerHTML = "";
+            let total = 0;
+            cart.forEach((item, index) => {
+                total += item.price * item.quantity;
+                container.innerHTML += `
+                    <div class="flex items-center gap-4 bg-stone-50 p-3 rounded-lg">
+                        <img src="${item.image}" class="w-16 h-20 object-cover rounded">
+                        <div class="flex-grow">
+                            <h4 class="font-bold text-sm truncate w-32">${item.name}</h4>
+                            <p class="text-xs text-gray-500">${item.price.toLocaleString()}đ</p>
+                        </div>
+                        <button onclick="removeFromCart(${index})" class="text-red-400 hover:text-red-600">&times;</button>
+                    </div>`;
+            });
+            document.getElementById('cart-total').innerText = total.toLocaleString() + 'đ';
+        };
+
+        window.addToCart = (id, name, price, image, stock, buyNow = false) => {
+            if (!currentUser) { alert("Vui lòng đăng nhập!"); window.location.href = "login.html"; return; }
+            let cart = JSON.parse(localStorage.getItem('cart')) || [];
+            const idx = cart.findIndex(i => i.id === id);
+            if (idx > -1) cart[idx].quantity++;
+            else cart.push({ id, name, price, image, stock, quantity: 1 });
+            localStorage.setItem('cart', JSON.stringify(cart));
+            updateCartUI();
+            if (buyNow) window.location.href = "checkout.html";
+            else document.getElementById('cart-popup').classList.remove('hidden');
+        };
+
+        window.removeFromCart = (index) => {
+            let cart = JSON.parse(localStorage.getItem('cart')) || [];
+            cart.splice(index, 1);
+            localStorage.setItem('cart', JSON.stringify(cart));
+            updateCartUI();
+        };
+
+        document.getElementById('open-cart-btn').onclick = () => document.getElementById('cart-popup').classList.remove('hidden');
+        document.getElementById('close-cart').onclick = () => document.getElementById('cart-popup').classList.add('hidden');
+        document.getElementById('cart-overlay').onclick = () => document.getElementById('cart-popup').classList.add('hidden');
+
+        // Render Sách từ Firebase
+        onSnapshot(query(collection(db, "books"), orderBy("createdAt", "desc")), (snapshot) => {
+            const bookContainer = document.getElementById('book-display');
+            const passContainer = document.getElementById('pass-display'); 
+            bookContainer.innerHTML = "";
+            passContainer.innerHTML = "";
+            allBooks = [];
+            let hasPass = false;
+
+            snapshot.forEach((docSnap) => {
+                const book = docSnap.data();
+                const id = docSnap.id;
+                allBooks.push({ id, ...book });
+                
+                if(!book.isPass) {
+                    bookContainer.innerHTML += `
+                        <div class="bg-white p-4 rounded-2xl shadow-sm hover:shadow-xl hover:-translate-y-2 transition-all group">
+                            <a href="product-detail.html?id=${id}" class="block relative overflow-hidden rounded-xl h-64 mb-4">
+                                <img src="${book.image}" class="w-full h-full object-cover transition-transform duration-500 group-hover:scale-110">
+                            </a>
+                            <h3 class="font-bold truncate text-gray-800">${book.name}</h3>
+                            <p class="accent-color font-bold text-lg">${Number(book.price).toLocaleString()}đ</p>
+                            <div class="grid grid-cols-2 gap-2 mt-4">
+                                <button onclick="addToCart('${id}', '${book.name}', ${book.price}, '${book.image}', ${book.stock})" class="py-2 border border-amber-800 text-amber-800 rounded-lg text-xs font-bold hover:bg-amber-50 transition">Giỏ hàng</button>
+                                <button onclick="addToCart('${id}', '${book.name}', ${book.price}, '${book.image}', ${book.stock}, true)" class="py-2 bg-amber-800 text-white rounded-lg text-xs font-bold">Mua ngay</button>
+                            </div>
+                        </div>`;
+                } else {
+                    hasPass = true;
+                    passContainer.innerHTML += `
+                        <div class="bg-white p-4 rounded-2xl shadow-sm border-2 border-dashed border-amber-200 relative group">
+                            <img src="${book.image}" class="w-full h-48 object-cover rounded-xl mb-3">
+                            <h3 class="font-bold truncate text-sm">${book.name}</h3>
+                            <p class="text-amber-800 font-extrabold">${Number(book.price).toLocaleString()}đ</p>
+                            <button onclick="addToCart('${id}', '${book.name}', ${book.price}, '${book.image}', 1)" class="w-full mt-3 py-2 bg-stone-800 text-white rounded-lg text-xs font-bold">Hốt ngay</button>
+                        </div>`;
+                }
+            });
+            if(!hasPass) passContainer.innerHTML = "<p class='text-gray-400 italic'>Chưa có sách pass...</p>";
+        });
+
+        // Yêu thích logic
+        window.toggleWishlist = (id, name, price, image) => {
+            const user = auth.currentUser;
+            if (!user) { alert("Vui lòng đăng nhập!"); return; }
+            let wishlist = JSON.parse(localStorage.getItem(`wishlist_${user.uid}`)) || [];
+            const idx = wishlist.findIndex(item => item.id === id);
+            if (idx > -1) { wishlist.splice(idx, 1); alert("Đã xóa khỏi yêu thích"); }
+            else { wishlist.push({ id, name, price, image }); alert("Đã thêm vào yêu thích ❤️"); }
+            localStorage.setItem(`wishlist_${user.uid}`, JSON.stringify(wishlist));
+        };
+
+        updateCartUI();
+        document.getElementById('logout-btn').onclick = () => signOut(auth).then(() => { localStorage.removeItem('cart'); location.reload(); });
+    </script>
+</body>
+</html>

@@ -1,0 +1,118 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <title>Viết bình luận - Trạm Thư Giãn</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Quicksand:wght@400;600;700&display=swap" rel="stylesheet">
+    <style>
+        body { font-family: 'Quicksand', sans-serif; background-color: #fdfaf5; }
+        .star-rating { display: flex; flex-direction: row-reverse; justify-content: flex-end; }
+        .star-rating input { display: none; }
+        .star-rating label { font-size: 2.5rem; color: #e4e5e9; cursor: pointer; transition: color 0.2s; }
+        .star-rating label:hover, .star-rating label:hover ~ label, .star-rating input:checked ~ label { color: #ffc107; }
+    </style>
+</head>
+<body class="flex items-center justify-center min-h-screen p-4">
+    <div id="review-box" class="bg-white p-8 rounded-3xl shadow-xl w-full max-w-lg hidden">
+        <h2 class="text-2xl font-bold mb-2 text-amber-800 italic">Chia sẻ cảm nhận</h2>
+        <p id="book-name-display" class="text-gray-500 mb-6 italic border-b pb-2">Đang tải tên sách...</p>
+        
+        <form id="review-form" class="space-y-5">
+            <div>
+                <label class="block text-sm font-bold text-gray-700 mb-1">Tên của bạn</label>
+                <input type="text" id="user-name" class="w-full border-2 border-stone-100 p-3 rounded-xl outline-none focus:border-amber-800" placeholder="Biệt danh muốn hiển thị..." required>
+            </div>
+
+            <div>
+                <label class="block text-sm font-bold text-gray-700 mb-1">Đánh giá (1-5 sao)</label>
+                <div class="star-rating">
+                    <input type="radio" id="star5" name="rating" value="5" /><label for="star5">★</label>
+                    <input type="radio" id="star4" name="rating" value="4" /><label for="star4">★</label>
+                    <input type="radio" id="star3" name="rating" value="3" /><label for="star3">★</label>
+                    <input type="radio" id="star2" name="rating" value="2" /><label for="star2">★</label>
+                    <input type="radio" id="star1" name="rating" value="1" /><label for="star1">★</label>
+                </div>
+            </div>
+
+            <div>
+                <label class="block text-sm font-bold text-gray-700 mb-1">Nội dung cảm nghĩ</label>
+                <textarea id="comment-text" class="w-full border-2 border-stone-100 p-4 rounded-2xl h-32 outline-none focus:border-amber-800" placeholder="Viết vài dòng cảm xúc về cuốn sách này..." required></textarea>
+            </div>
+
+            <div class="flex gap-3 pt-4">
+                <button type="button" onclick="history.back()" class="flex-1 py-3 border-2 border-stone-100 rounded-xl font-bold hover:bg-stone-50 transition">Hủy</button>
+                <button type="submit" id="btn-submit" class="flex-[2] py-3 bg-amber-800 text-white rounded-xl font-bold hover:bg-amber-900 shadow-lg shadow-amber-200 transition">GỬI BÌNH LUẬN</button>
+            </div>
+        </form>
+    </div>
+
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-app.js";
+        import { getFirestore, doc, getDoc, addDoc, collection, serverTimestamp, updateDoc, arrayUnion } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore.js";
+        import { getAuth, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-auth.js";
+        import firebaseConfig from "./firebase_config.js";
+
+        const app = initializeApp(firebaseConfig);
+        const db = getFirestore(app);
+        const auth = getAuth(app);
+        const bookId = new URLSearchParams(window.location.search).get('id');
+
+        onAuthStateChanged(auth, async (user) => {
+            if (!user) { window.location.href = "login.html"; return; }
+            const uDoc = await getDoc(doc(db, "users", user.uid));
+            const userData = uDoc.data();
+            
+            // Kiểm tra: Đã mua VÀ chưa bình luận cuốn này bao giờ
+            const hasPurchased = userData?.purchasedBooks?.includes(bookId);
+            const hasReviewed = userData?.reviewedBooks?.includes(bookId);
+
+            if (hasPurchased && !hasReviewed) {
+                document.getElementById('review-box').classList.remove('hidden');
+                const bDoc = await getDoc(doc(db, "books", bookId));
+                if(bDoc.exists()) document.getElementById('book-name-display').innerText = "Sách: " + bDoc.data().name;
+            } else if (hasReviewed) {
+                alert("Bạn đã để lại bình luận cho cuốn sách này rồi!");
+                window.location.href = `product-detail.html?id=${bookId}`;
+            } else {
+                alert("Bạn cần mua sách này để bình luận!");
+                window.location.href = "index.html";
+            }
+        });
+
+        document.getElementById('review-form').onsubmit = async (e) => {
+            e.preventDefault();
+            const btn = document.getElementById('btn-submit');
+            btn.disabled = true; btn.innerText = "Đang gửi...";
+
+            try {
+                const rating = document.querySelector('input[name="rating"]:checked')?.value || 5;
+
+                await addDoc(collection(db, "reviews"), {
+                    bookId: bookId,
+                    userId: auth.currentUser.uid,
+                    userName: document.getElementById('user-name').value,
+                    rating: parseInt(rating),
+                    content: document.getElementById('comment-text').value,
+                    likes: 0,
+                    likedBy: [],
+                    createdAt: serverTimestamp()
+                });
+
+                // Cập nhật: Thêm vào reviewedBooks thay vì xóa khỏi purchasedBooks
+                const userRef = doc(db, "users", auth.currentUser.uid);
+                await updateDoc(userRef, {
+                    reviewedBooks: arrayUnion(bookId)
+                });
+
+                alert("Cảm ơn bạn đã chia sẻ cảm nhận! ✨");
+                window.location.href = `product-detail.html?id=${bookId}`;
+            } catch (error) {
+                console.error(error);
+                alert("Lỗi khi gửi bình luận.");
+                btn.disabled = false; btn.innerText = "GỬI BÌNH LUẬN";
+            }
+        };
+    </script>
+</body>
+</html>

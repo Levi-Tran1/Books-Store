@@ -1,0 +1,189 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Chi tiết sách - Trạm Thư Giãn</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Quicksand:wght@400;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="style.css">
+    <style>
+        .rating-star { color: #ffc107; cursor: default; }
+        .rating-star.empty { color: #e4e5e9; }
+        .heart-btn { transition: transform 0.2s ease; }
+        .heart-btn:hover { transform: scale(1.2); }
+        .heart-btn.liked { color: #ef4444; }
+    </style>
+</head>
+<body class="bg-chill font-['Quicksand']">
+    <nav class="flex items-center justify-between px-8 py-4 bg-white shadow-sm sticky top-0 z-50">
+        <a href="index.html" class="text-2xl font-bold accent-color">Trạm Thư Giãn</a>
+        <div class="flex items-center gap-6">
+            <a href="wishlist.html" id="wishlist-btn" class="relative group p-2 hover:bg-stone-100 rounded-full transition hidden">
+                <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6 text-stone-700 group-hover:text-red-500" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4.318 6.318a4.5 4.5 0 000 6.364L12 20.364l7.682-7.682a4.5 4.5 0 00-6.364-6.364L12 7.636l-1.318-1.318a4.5 4.5 0 00-6.364 0z" />
+                </svg>
+            </a>
+            <a href="index.html" class="hover:underline">Quay về cửa hàng</a>
+        </div>
+    </nav>
+
+    <main class="max-w-6xl mx-auto p-8 grid grid-cols-1 md:grid-cols-2 gap-12">
+        <div class="flex justify-center bg-white p-6 rounded-3xl shadow-sm">
+            <img id="book-image" src="" alt="Sách" class="w-full max-w-sm h-auto object-cover rounded-xl shadow-2xl">
+        </div>
+
+        <div class="space-y-6">
+            <div>
+                <span id="book-category" class="text-amber-800 font-bold text-sm tracking-widest uppercase">Thể loại</span>
+                <h1 id="book-name" class="text-4xl font-bold text-gray-900 mt-2 italic">Tên sách</h1>
+            </div>
+
+            <div class="flex items-center gap-4">
+                <div id="star-rating" class="flex"></div>
+                <span id="review-count" class="text-gray-400 text-sm">(0 bình luận)</span>
+            </div>
+
+            <p id="book-price" class="text-3xl font-extrabold text-amber-900">0đ</p>
+            
+            <p id="book-description" class="text-gray-600 leading-relaxed italic border-l-4 border-stone-200 pl-4">Mô tả đang tải...</p>
+
+            <div class="pt-6 space-y-4">
+                <p id="stock-status" class="text-sm font-semibold"></p>
+                <div class="flex gap-4">
+                    <button id="add-to-cart-btn" class="flex-grow bg-amber-800 text-white py-4 rounded-2xl font-bold hover:bg-amber-900 transition shadow-lg shadow-amber-900/20 uppercase">
+                        Thêm vào giỏ hàng
+                    </button>
+                    
+                    <button id="wishlist-detail-btn" class="p-4 border border-stone-200 rounded-2xl hover:bg-red-50 group transition">
+                        <svg xmlns="http://www.w3.org/2000/svg" id="heart-icon" class="h-6 w-6 text-stone-400 group-hover:text-red-500 transition-colors" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4.318 6.318a4.5 4.5 0 000 6.364L12 20.364l7.682-7.682a4.5 4.5 0 00-6.364-6.364L12 7.636l-1.318-1.318a4.5 4.5 0 00-6.364 0z" />
+                        </svg>
+                    </button>
+                </div>
+            </div>
+        </div>
+    </main>
+
+    <section class="max-w-6xl mx-auto px-8 pb-20">
+        <hr class="mb-12 border-stone-200">
+        <div class="flex justify-between items-center mb-8">
+            <h2 class="text-2xl font-bold italic text-gray-800">Cảm nhận từ bạn đọc</h2>
+            <div id="review-action-container">
+                <a id="write-review-btn" href="#" class="hidden px-6 py-2 bg-amber-800 text-white rounded-full font-bold hover:bg-amber-900 transition">Viết bình luận</a>
+            </div>
+        </div>
+        <div id="review-list" class="space-y-6"></div>
+    </section>
+
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-app.js";
+        import { getFirestore, doc, getDoc, collection, query, where, getDocs } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore.js";
+        import { getAuth, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-auth.js";
+        import firebaseConfig from "./firebase_config.js";
+
+        const app = initializeApp(firebaseConfig);
+        const db = getFirestore(app);
+        const auth = getAuth(app);
+
+        const urlParams = new URLSearchParams(window.location.search);
+        const productId = urlParams.get('id');
+
+        let bookData = null;
+
+        window.toggleWishlist = (id, name, price, image) => {
+            const user = auth.currentUser;
+            if (!user) { alert("Bạn cần đăng nhập!"); return; }
+            let wishlist = JSON.parse(localStorage.getItem(`wishlist_${user.uid}`)) || [];
+            const idx = wishlist.findIndex(item => item.id === id);
+            if (idx > -1) wishlist.splice(idx, 1);
+            else wishlist.push({ id, name, price, image });
+            localStorage.setItem(`wishlist_${user.uid}`, JSON.stringify(wishlist));
+            updateHeartIcon();
+        };
+
+        function updateHeartIcon() {
+            const user = auth.currentUser;
+            const heartIcon = document.getElementById('heart-icon');
+            if (!user || !heartIcon) return;
+            const wishlist = JSON.parse(localStorage.getItem(`wishlist_${user.uid}`)) || [];
+            const isLoved = wishlist.some(item => item.id === productId);
+            if (isLoved) { heartIcon.setAttribute('fill', 'currentColor'); heartIcon.classList.add('text-red-500'); }
+            else { heartIcon.setAttribute('fill', 'none'); heartIcon.classList.remove('text-red-500'); }
+        }
+
+        async function loadProductDetail() {
+            if (!productId) return;
+            const docSnap = await getDoc(doc(db, "books", productId));
+            if (docSnap.exists()) {
+                bookData = docSnap.data();
+                document.getElementById('book-name').innerText = bookData.name;
+                document.getElementById('book-category').innerText = bookData.category;
+                document.getElementById('book-price').innerText = Number(bookData.price).toLocaleString() + 'đ';
+                document.getElementById('book-description').innerText = bookData.description;
+                document.getElementById('book-image').src = bookData.image;
+
+                const status = document.getElementById('stock-status');
+                if (bookData.stock > 0) {
+                    status.innerText = `Còn hàng (${bookData.stock} cuốn)`;
+                    status.className = "text-green-600 text-sm font-semibold";
+                } else {
+                    status.innerText = "Hết hàng";
+                    status.className = "text-red-500 text-sm font-semibold";
+                    document.getElementById('add-to-cart-btn').disabled = true;
+                }
+                document.getElementById('wishlist-detail-btn').onclick = () => window.toggleWishlist(productId, bookData.name, bookData.price, bookData.image);
+                updateHeartIcon();
+            }
+        }
+
+        onAuthStateChanged(auth, async (user) => {
+            if (user) {
+                document.getElementById('wishlist-btn')?.classList.remove('hidden');
+                updateHeartIcon();
+
+                const uDoc = await getDoc(doc(db, "users", user.uid));
+                const userData = uDoc.data();
+                
+                const hasPurchased = userData?.purchasedBooks?.includes(productId);
+                const hasReviewed = userData?.reviewedBooks?.includes(productId);
+
+                if (hasPurchased && !hasReviewed) {
+                    const btn = document.getElementById('write-review-btn');
+                    btn.href = `review.html?id=${productId}`;
+                    btn.classList.remove('hidden');
+                } else if (hasReviewed) {
+                    document.getElementById('review-action-container').innerHTML = "<span class='text-green-600 text-sm font-bold'>✓ Bạn đã đánh giá sách này</span>";
+                }
+            }
+            await fetchReviews();
+        });
+
+        async function fetchReviews() {
+            const q = query(collection(db, "reviews"), where("bookId", "==", productId));
+            const querySnapshot = await getDocs(q);
+            const container = document.getElementById('review-list');
+            container.innerHTML = "";
+            let count = 0;
+
+            querySnapshot.forEach(docSnap => {
+                const d = docSnap.data();
+                count++;
+                container.innerHTML += `
+                    <div class="bg-white p-6 rounded-2xl shadow-sm border border-stone-100">
+                        <div class="flex justify-between items-start mb-2">
+                            <div>
+                                <span class="font-bold text-gray-800">${d.userName}</span>
+                                <div class="text-amber-500 text-xs mt-1"> ${'★'.repeat(d.rating)}${'☆'.repeat(5-d.rating)} </div>
+                            </div>
+                        </div>
+                        <p class="text-gray-600 italic text-sm">"${d.content}"</p>
+                    </div>`;
+            });
+            document.getElementById('review-count').innerText = `(${count} bình luận)`;
+        }
+
+        loadProductDetail();
+    </script>
+</body>
+</html>

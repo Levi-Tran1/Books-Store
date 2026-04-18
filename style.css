@@ -1,0 +1,21 @@
+body { font-family: 'Quicksand', sans-serif; }
+        .bg-chill { background-color: #fdfaf5; }
+        .accent-color { color: #8b5e3c; }
+        .btn-primary { background-color: #8b5e3c; color: white; }
+/* style.css */
+:root {
+    --accent-color: #d97706; /* Màu hổ phách/amber từ Tailwind */
+    --primary-btn: #451a03;  /* Màu nâu đậm chất gỗ thư viện */
+}
+
+/* style.css */
+.bg-chill {
+    background-image: linear-gradient(rgba(255, 255, 255, 0.8), rgba(255, 255, 255, 0.8)), 
+                      url('https://images.unsplash.com/photo-1491841573634-28140fc7ced7?q=80&w=2000');
+    background-attachment: fixed;
+    background-size: cover;
+}
+
+#book-display img {
+    aspect-ratio: 2/3; /* Tỉ lệ chuẩn cho bìa sách */
+}

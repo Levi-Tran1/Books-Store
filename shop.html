@@ -1,0 +1,259 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Cửa hàng sách - Trạm Thư Giãn</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Quicksand:wght@400;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="style.css">
+    <style>
+        body { font-family: 'Quicksand', sans-serif; background-color: #fdfaf5; }
+        .accent-color { color: #8b5e3c; }
+        @keyframes slideIn { from { transform: translateX(100%); } to { transform: translateX(0); } }
+        .animate-slide-left { animation: slideIn 0.3s ease-out; }
+        input::-webkit-outer-spin-button, input::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
+    </style>
+</head>
+<body>
+    <nav class="flex items-center justify-between px-8 py-4 bg-white shadow-sm sticky top-0 z-50">
+        <a href="index.html" class="text-2xl font-bold accent-color">Trạm Thư Giãn</a>
+        <button id="open-cart-btn" class="accent-color font-bold">Giỏ hàng (<span id="cart-count">0</span>)</button>
+    </nav>
+
+    <div id="cart-popup" class="hidden fixed inset-0 z-[100]">
+        <div class="absolute inset-0 bg-black/50" id="cart-overlay"></div>
+        <div class="absolute right-0 top-0 w-full max-w-md h-full bg-white flex flex-col p-6 animate-slide-left">
+            <div class="flex justify-between items-center border-b pb-4">
+                <h2 class="text-xl font-bold">Giỏ hàng của bạn</h2>
+                <button id="close-cart" class="text-3xl">&times;</button>
+            </div>
+            <div id="cart-items" class="flex-grow overflow-y-auto py-4 space-y-4"></div>
+            <div class="border-t pt-4">
+                <div class="flex justify-between font-bold mb-4"><span>Tổng tiền:</span><span id="cart-total">0đ</span></div>
+                <a href="checkout.html" class="block w-full text-center py-3 bg-[#8b5e3c] text-white rounded-xl font-bold">Thanh toán ngay</a>
+            </div>
+        </div>
+    </div>
+
+    <div class="max-w-7xl mx-auto px-8 py-10 flex flex-col md:flex-row gap-8">
+        <aside class="md:w-1/4 space-y-8 bg-white p-6 rounded-2xl shadow-sm h-fit">
+            <h2 class="text-xl font-bold text-gray-800 border-b pb-2">Bộ lọc sách</h2>
+            
+            <div>
+                <h3 class="font-semibold mb-3">Loại sách</h3>
+                <select id="filter-category" class="w-full border p-2 rounded-lg outline-none focus:border-amber-500">
+                    <option value="all">Tất cả thể loại</option>
+                    <option value="Trinh thám">Trinh thám</option>
+                    <option value="Tiểu thuyết">Tiểu thuyết</option>
+                    <option value="Kinh doanh">Kinh doanh</option>
+                    <option value="Kỹ năng sống">Kỹ năng sống</option>
+                    <option value="Văn học">Văn học</option>
+                </select>
+            </div>
+
+            <div>
+                <h3 class="font-semibold mb-3">Sắp xếp theo giá</h3>
+                <select id="sort-price" class="w-full border p-2 rounded-lg outline-none focus:border-amber-500">
+                    <option value="default">Mặc định</option>
+                    <option value="asc">Giá: Thấp đến Cao</option>
+                    <option value="desc">Giá: Cao đến Thấp</option>
+                </select>
+            </div>
+
+            <div>
+                <h3 class="font-semibold mb-3">Khoảng giá (đ)</h3>
+                <div class="flex items-center gap-2">
+                    <input type="number" id="price-min" placeholder="Từ" class="w-1/2 border p-2 rounded-lg outline-none text-sm focus:border-amber-500">
+                    <span>-</span>
+                    <input type="number" id="price-max" placeholder="Đến" class="w-1/2 border p-2 rounded-lg outline-none text-sm focus:border-amber-500">
+                </div>
+                <button id="btn-apply-price" class="w-full mt-3 py-2 bg-amber-100 text-amber-800 rounded-lg text-xs font-bold hover:bg-amber-200 transition">Áp dụng giá</button>
+            </div>
+
+            <button id="btn-clear-filters" class="w-full py-2 border border-gray-300 text-gray-500 rounded-lg text-xs font-bold hover:bg-gray-50 transition flex items-center justify-center gap-2">
+                <svg xmlns="http://www.w3.org/2000/svg" class="h-3 w-3" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" />
+                </svg>
+                Xóa tất cả bộ lọc
+            </button>
+        </aside>
+
+        <main class="md:w-3/4">
+            <div id="shop-display" class="grid grid-cols-1 md:grid-cols-3 gap-6"></div>
+        </main>
+    </div>
+
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-app.js";
+        import { getAuth, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-auth.js";
+        import { getFirestore, collection, onSnapshot, query, orderBy } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore.js";
+        import firebaseConfig from "./firebase_config.js";
+
+        const app = initializeApp(firebaseConfig);
+        const db = getFirestore(app);
+        const auth = getAuth(app);
+        
+        let allBooks = [];
+        let currentUser = null;
+        let currentCategory = "all";
+        let currentSort = "default";
+        let priceRange = { min: 0, max: Infinity };
+
+        onAuthStateChanged(auth, (user) => { currentUser = user; });
+
+        window.updateCartUI = () => {
+            const cart = JSON.parse(localStorage.getItem('cart')) || [];
+            document.getElementById('cart-count').innerText = cart.length;
+            const itemsCont = document.getElementById('cart-items');
+            itemsCont.innerHTML = "";
+            let total = 0;
+            cart.forEach((item, index) => {
+                total += item.price * item.quantity;
+                const isMax = item.quantity >= item.stock;
+                itemsCont.innerHTML += `
+                    <div class="flex items-center gap-4 bg-gray-50 p-2 rounded">
+                        <img src="${item.image}" class="w-12 h-16 object-cover rounded">
+                        <div class="flex-grow">
+                            <h4 class="text-xs font-bold">${item.name}</h4>
+                            <div class="flex items-center gap-2">
+                                <button onclick="changeQty(${index}, -1)" class="px-1 border">-</button>
+                                <span class="text-xs font-bold">${item.quantity}</span>
+                                ${isMax ? '<span class="text-[9px] text-red-500 font-bold italic">Hết kho</span>' : 
+                                `<button onclick="changeQty(${index}, 1)" class="px-1 border bg-white">+</button>`}
+                            </div>
+                        </div>
+                        <button onclick="removeFromCart(${index})" class="text-red-500">&times;</button>
+                    </div>`;
+            });
+            document.getElementById('cart-total').innerText = total.toLocaleString() + 'đ';
+        };
+
+        window.changeQty = (index, change) => {
+            let cart = JSON.parse(localStorage.getItem('cart')) || [];
+            cart[index].quantity += change;
+            if (cart[index].quantity <= 0) cart.splice(index, 1);
+            localStorage.setItem('cart', JSON.stringify(cart));
+            updateCartUI();
+        };
+
+        window.addToCart = (id, name, price, image, stock, buyNow = false) => {
+            if (!currentUser) { alert("Vui lòng đăng nhập!"); window.location.href = "login.html"; return; }
+            let cart = JSON.parse(localStorage.getItem('cart')) || [];
+            const idx = cart.findIndex(i => i.id === id);
+            if(idx > -1) {
+                if(cart[idx].quantity < stock) cart[idx].quantity++;
+                else { alert("Hết hàng trong kho!"); return; }
+            } else cart.push({id, name, price, image, stock, quantity: 1});
+            localStorage.setItem('cart', JSON.stringify(cart));
+            updateCartUI();
+            if(buyNow) window.location.href = "checkout.html";
+            else document.getElementById('cart-popup').classList.remove('hidden');
+        };
+
+        window.removeFromCart = (index) => {
+            let cart = JSON.parse(localStorage.getItem('cart')) || [];
+            cart.splice(index, 1);
+            localStorage.setItem('cart', JSON.stringify(cart));
+            updateCartUI();
+        };
+
+        document.getElementById('open-cart-btn').onclick = () => {
+            if (!currentUser) { alert("Vui lòng đăng nhập!"); return; }
+            document.getElementById('cart-popup').classList.remove('hidden');
+        };
+        document.getElementById('close-cart').onclick = () => document.getElementById('cart-popup').classList.add('hidden');
+
+        function applyFilters() {
+            let filteredBooks = [...allBooks];
+
+            if (currentCategory !== "all") {
+                filteredBooks = filteredBooks.filter(b => b.category === currentCategory);
+            }
+
+            filteredBooks = filteredBooks.filter(b => {
+                const price = Number(b.price);
+                return price >= priceRange.min && price <= priceRange.max;
+            });
+
+            if (currentSort === "asc") {
+                filteredBooks.sort((a, b) => a.price - b.price);
+            } else if (currentSort === "desc") {
+                filteredBooks.sort((a, b) => b.price - a.price);
+            }
+
+            renderBooks(filteredBooks);
+        }
+
+        onSnapshot(query(collection(db, "books"), orderBy("createdAt", "desc")), (snapshot) => {
+            allBooks = [];
+            snapshot.forEach(doc => allBooks.push({ id: doc.id, ...doc.data() }));
+            applyFilters();
+        });
+
+        function renderBooks(books) {
+            const shopDisplay = document.getElementById('shop-display');
+            shopDisplay.innerHTML = books.length ? "" : '<p class="text-gray-500 italic col-span-3 text-center py-10">Không tìm thấy sách phù hợp.</p>';
+            books.forEach(book => {
+                const stock = book.stock || 0;
+                const isOut = stock <= 0;
+                shopDisplay.innerHTML += `
+                    <div class="bg-white p-4 rounded-2xl shadow-sm hover:shadow-lg transition-all duration-300 group border border-transparent hover:border-amber-100">
+                        <div class="relative overflow-hidden rounded-xl h-64 mb-3">
+                            <img src="${book.image}" class="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105 ${isOut ? 'grayscale opacity-50' : ''}">
+                            <div class="absolute bottom-2 left-2">
+                                 <span class="text-[10px] ${isOut ? 'bg-red-500' : 'bg-black/60'} text-white px-2 py-1 rounded-md backdrop-blur-sm">
+                                    ${isOut ? 'Hết hàng' : 'Kho: ' + stock}
+                                 </span>
+                            </div>
+                        </div>
+                        <span class="text-[10px] bg-amber-50 text-amber-800 px-2 py-1 rounded font-medium">${book.category}</span>
+                        <h3 class="font-bold truncate mt-1 text-gray-800">${book.name}</h3>
+                        <p class="accent-color font-bold text-lg">${Number(book.price).toLocaleString()}đ</p>
+                        <div class="grid grid-cols-2 gap-2 mt-4">
+                            <button onclick="addToCart('${book.id}', '${book.name}', ${book.price}, '${book.image}', ${stock})" ${isOut ? 'disabled' : ''} class="py-2 border border-amber-800 text-amber-800 rounded-lg text-xs font-bold ${isOut ? 'opacity-30 cursor-not-allowed' : 'hover:bg-amber-50 active:scale-95 transition-all'}">Giỏ hàng</button>
+                            <button onclick="addToCart('${book.id}', '${book.name}', ${book.price}, '${book.image}', ${stock}, true)" ${isOut ? 'disabled' : ''} class="py-2 bg-amber-800 text-white rounded-lg text-xs font-bold ${isOut ? 'opacity-30 cursor-not-allowed' : 'hover:bg-amber-900 active:scale-95 transition-all'}">Mua ngay</button>
+                        </div>
+                    </div>`;
+            });
+        }
+
+        document.getElementById('filter-category').onchange = (e) => {
+            currentCategory = e.target.value;
+            applyFilters();
+        };
+
+        document.getElementById('sort-price').onchange = (e) => {
+            currentSort = e.target.value;
+            applyFilters();
+        };
+
+        document.getElementById('btn-apply-price').onclick = () => {
+            const min = document.getElementById('price-min').value;
+            const max = document.getElementById('price-max').value;
+            priceRange.min = min ? Number(min) : 0;
+            priceRange.max = max ? Number(max) : Infinity;
+            applyFilters();
+        };
+
+        // Logic Xóa bộ lọc
+        document.getElementById('btn-clear-filters').onclick = () => {
+            // Reset các biến trạng thái
+            currentCategory = "all";
+            currentSort = "default";
+            priceRange = { min: 0, max: Infinity };
+
+            // Reset giao diện các thẻ input/select
+            document.getElementById('filter-category').value = "all";
+            document.getElementById('sort-price').value = "default";
+            document.getElementById('price-min').value = "";
+            document.getElementById('price-max').value = "";
+
+            // Render lại danh sách
+            applyFilters();
+        };
+
+        updateCartUI();
+    </script>
+</body>
+</html>
